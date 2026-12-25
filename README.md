@@ -2,11 +2,11 @@
 
 ## Overview
 
-A Django-based SMS integration system for simplifying in-country SMS usage in Iran, leveraging the `parsianwebco.ir` , `melipayamak.com` , `kavenegar.com` service with JWT authentication. Developed by the Chelseru team, drfiransms is designed to support additional services in future releases.
+A Django-based SMS integration system for simplifying in-country SMS usage in Iran, leveraging the `parsianwebco.ir` , `melipayamak.com` , `kavenegar.com` , `farazsms.com` service with JWT authentication. Developed by the Chelseru team, drfiransms is designed to support additional services in future releases.
 
 ## Features
 
-- Integration with `parsianwebco.ir` , `melipayamak.com` , `kavenegar.com`
+- Integration with `parsianwebco.ir` , `melipayamak.com` , `kavenegar.com` , `farazsms.com`
 - JWT-based authentication using `rest_framework_simplejwt`
 - Scalable and extensible for other SMS providers
 - Easy installation and configuration
@@ -59,6 +59,14 @@ DJANGO_IRAN_SMS = {
     'KAVENEGAR_COM': {
         'API_KEY': 'API_KEY obtained from kavenegar.com',
         'FROM': '2000660110'
+    },
+    'FARAZSMS_COM': {
+        'API_KEY': 'API_KEY obtained from farazsms.com',
+        'FROM': '90008361',  # Sender line number from the Faraz SMS panel
+        'NUMBER_FORMAT': 'english',  # english or persian
+        'TEMPLATES': {
+            'OTP_CODE': 'YOUR_PATTERN_CODE',  # Approved pattern code for OTP
+        }
     }
 
 }
@@ -76,6 +84,7 @@ You can choose one of the following SMS providers:
 - `PARSIAN_WEBCO_IR`
 - `MELI_PAYAMAK_COM`
 - `KAVENEGAR_COM`
+- `FARAZSMS_COM`
 
 ### OTP Code
 The `OTP_CODE` parameter is a dictionary containing the following keys:
@@ -157,7 +166,20 @@ Djangoiransms supports JWT authentication using the rest_framework_simplejwt pac
 - Contribution
 
 
-A Django package for seamless integration with Iranian SMS services like ParsianWebCo , Kavenegar and Melipayamak.
+A Django package for seamless integration with Iranian SMS services like ParsianWebCo, Kavenegar, Melipayamak and Faraz SMS.
+
+## Faraz SMS
+
+Faraz SMS (`FARAZSMS_COM`) uses the official REST API at `https://api.farazsms.com`.
+
+- Website: [https://farazsms.com](https://farazsms.com)
+- Documentation: [https://docs.farazsms.com](https://docs.farazsms.com)
+- Authentication: `Api-Key` request header
+- Simple SMS: `POST /ws/v1/sms/simple`
+- Pattern / OTP SMS: `POST /ws/v1/sms/pattern`
+- Account balance: `GET /ws/v1/account/balance`
+
+Set `SMS_BACKEND` to `FARAZSMS_COM` and provide `API_KEY`, `FROM` (sender line number), and `TEMPLATES.OTP_CODE` (approved pattern code). OTP messages are sent through the pattern endpoint.
 Contributions are welcome! Please submit pull requests or report issues on the GitHub repository.
 
 ## License

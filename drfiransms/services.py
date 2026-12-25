@@ -233,3 +233,166 @@ class KavenegarCom:
             """
         except:
             return False
+
+
+class FarazSMSService:
+    '''
+    API_KEY
+    FROM / LINE_NUMBER
+    NUMBER_FORMAT
+    TEMPLATES.OTP_CODE
+    '''
+    API_KEY = None
+    LINE_NUMBER = None
+    NUMBER_FORMAT = 'english'
+    BASE_URL = 'https://api.farazsms.com'
+    HEADERS = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+    }
+
+    def __init__(self, mobile, *args, **kwargs):
+        try:
+            if not hasattr(settings, 'DJANGO_IRAN_SMS'):
+                raise ImproperlyConfigured('DJANGO_IRAN_SMS must be defined in settings.py .')
+
+            if 'FARAZSMS_COM' not in settings.DJANGO_IRAN_SMS:
+                raise ImproperlyConfigured('FARAZSMS_COM must be defined in settings.py -> DJANGO_IRAN_SMS.')
+
+            faraz_settings = settings.DJANGO_IRAN_SMS['FARAZSMS_COM']
+
+            if 'API_KEY' not in faraz_settings:
+                raise ImproperlyConfigured('API_KEY must be defined in settings.py -> DJANGO_IRAN_SMS:FARAZSMS_COM.')
+
+            if 'FROM' not in faraz_settings and 'LINE_NUMBER' not in faraz_settings:
+                raise ImproperlyConfigured('FROM or LINE_NUMBER must be defined in settings.py -> DJANGO_IRAN_SMS:FARAZSMS_COM.')
+
+        except ImproperlyConfigured as e:
+            print(f"Configuration Error: {e}")
+            raise
+        else:
+            self.API_KEY = faraz_settings['API_KEY']
+            self.LINE_NUMBER = faraz_settings.get('LINE_NUMBER') or faraz_settings.get('FROM')
+            self.NUMBER_FORMAT = faraz_settings.get('NUMBER_FORMAT', 'english')
+            self.OTP_ATTRIBUTE = faraz_settings.get('OTP_ATTRIBUTE', 'code')
+            self.HEADERS = {
+                'Api-Key': self.API_KEY,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+            }
+        self.RECEIVER = mobile
+
+    def _request(self, method, path, payload=None):
+        api_url = f'{self.BASE_URL}{path}'
+        if method == 'GET':
+            return requests.get(url=api_url, headers=self.HEADERS)
+        return requests.post(url=api_url, json=payload, headers=self.HEADERS)
+
+    def send_message(self, message, recipients=None):
+        try:
+            if recipients is None:
+                recipients = [self.RECEIVER]
+            elif isinstance(recipients, str):
+                recipients = [recipients]
+            payload = {
+                'text': message,
+                'recipients': list(recipients),
+                'line_number': self.LINE_NUMBER,
+                'number_format': self.NUMBER_FORMAT or 'english',
+            }
+            return self._request('POST', '/ws/v1/sms/simple', payload)
+            """
+                response:
+                    status: success | error
+                    data:
+                        id
+                        type: simple
+                        status: in-queue
+            """
+        except:
+            return False
+
+    def send_pattern(self, code, attributes=None, recipient=None):
+        try:
+            payload = {
+                'code': code,
+                'attributes': attributes or {},
+                'recipient': recipient or self.RECEIVER,
+                'line_number': self.LINE_NUMBER,
+                'number_format': self.NUMBER_FORMAT or 'english',
+            }
+            return self._request('POST', '/ws/v1/sms/pattern', payload)
+            """
+                response:
+                    status: success | error
+                    data:
+                        id
+                        type: pattern
+                        status: in-queue
+            """
+        except:
+            return False
+
+    def send_otp_code(self, code, template_id=None, attributes=None):
+        try:
+            if not template_id:
+                if not hasattr(settings, 'DJANGO_IRAN_SMS'):
+                    raise ImproperlyConfigured('DJANGO_IRAN_SMS must be defined in settings.py .')
+
+                if 'FARAZSMS_COM' not in settings.DJANGO_IRAN_SMS:
+                    raise ImproperlyConfigured('FARAZSMS_COM must be defined in settings.py -> DJANGO_IRAN_SMS.')
+
+                faraz_settings = settings.DJANGO_IRAN_SMS['FARAZSMS_COM']
+
+                if 'TEMPLATES' not in faraz_settings:
+                    raise ImproperlyConfigured('TEMPLATES must be defined in settings.py -> DJANGO_IRAN_SMS:FARAZSMS_COM.')
+
+                if 'OTP_CODE' not in faraz_settings['TEMPLATES']:
+                    raise ImproperlyConfigured('OTP_CODE must be defined in settings.py -> DJANGO_IRAN_SMS:FARAZSMS_COM:TEMPLATES.')
+
+                template_id = faraz_settings['TEMPLATES']['OTP_CODE']
+
+            pattern_attributes = dict(attributes or {})
+            if self.OTP_ATTRIBUTE not in pattern_attributes:
+                pattern_attributes[self.OTP_ATTRIBUTE] = str(code)
+
+            return self.send_pattern(
+                code=template_id,
+                attributes=pattern_attributes,
+                recipient=self.RECEIVER,
+            )
+        except ImproperlyConfigured as e:
+            print(f"Configuration Error: {e}")
+            raise
+        except:
+            return False
+
+    def get_balance(self):
+        try:
+            return self._request('GET', '/ws/v1/account/balance')
+            """
+                response:
+                    status: success | error
+                    data:
+                        balanceAmount
+                        balanceCount
+                        details
+            """
+        except:
+            return False
+
+
+SMS_SERVICE_CLASSES = {
+    'PARSIAN_WEBCO_IR': ParsianWebcoIr,
+    'MELI_PAYAMAK_COM': MeliPayamakCom,
+    'KAVENEGAR_COM': KavenegarCom,
+    'FARAZSMS_COM': FarazSMSService,
+}
+
+
+def get_sms_service(backend, mobile, *args, **kwargs):
+    try:
+        service_cls = SMS_SERVICE_CLASSES[backend]
+    except KeyError:
+        raise ImproperlyConfigured(f'{backend} is not a supported SMS backend.')
+    return service_cls(mobile=mobile, *args, **kwargs)

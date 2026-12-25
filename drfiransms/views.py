@@ -5,8 +5,27 @@ from rest_framework.status import HTTP_200_OK, HTTP_204_NO_CONTENT, HTTP_500_INT
 from .models import User
 from .serializers import OTPCodeSerializer
 from .validators import mobile_number as mobile_validator
-from .services import ParsianWebcoIr, MeliPayamakCom, KavenegarCom
+from .services import ParsianWebcoIr, MeliPayamakCom, KavenegarCom, FarazSMSService, get_sms_service
 from .settings import otp_code_expire, init_check, sms_service_check
+
+
+def _faraz_sms_result(response):
+    if response is False:
+        return None, Response({'details': 'The SMS service provider was unable to process the request.'}, status=HTTP_502_BAD_GATEWAY)
+    try:
+        payload = response.json()
+    except (ValueError, AttributeError) as e:
+        return None, Response({'details': 'Invalid response structure.', 'error': str(e)}, status=HTTP_502_BAD_GATEWAY)
+
+    if response.status_code in (200, 201) and payload.get('status') == 'success':
+        return payload, None
+    if response.status_code == 401:
+        return None, Response({'details': 'Authentication is not accepted, check your token and if the token has not been received, obtain it from your SMS service provider.'}, status=HTTP_401_UNAUTHORIZED)
+    return None, Response({
+        'details': 'The SMS service provider was unable to process the request.',
+        'message': payload.get('message', ''),
+        'status': payload.get('status', ''),
+    }, status=HTTP_502_BAD_GATEWAY)
 
 
 class OTPCodeSend(APIView):
@@ -79,6 +98,16 @@ class OTPCodeSend(APIView):
                                         return Response({'details': 'The SMS service provider was unable to process the request.', 'message': _return.get('message', '')}, status=HTTP_502_BAD_GATEWAY)
                                 except (ValueError, KeyError, IndexError) as e:
                                     return Response({'details': 'Invalid response structure.', 'error': str(e)}, status=HTTP_502_BAD_GATEWAY)
+
+                            case 'FARAZSMS_COM':
+                                service = get_sms_service(sms_service, mobile=obj.mobile)
+                                response = service.send_otp_code(code=obj.code)
+                                payload, error_response = _faraz_sms_result(response)
+                                if error_response:
+                                    return error_response
+                                data = payload.get('data') or {}
+                                message_id = data.get('id', '') if isinstance(data, dict) else data
+                                return Response({'details': 'The OTP code was sent correctly.', 'messageid': message_id}, status=HTTP_200_OK)
 
 
                     else:
@@ -213,6 +242,15 @@ class MessageSend(APIView):
                                     return Response({'details': 'The SMS service provider was unable to process the request.', 'message': _return.get('message', '')}, status=HTTP_502_BAD_GATEWAY)
                             except (ValueError, KeyError, IndexError) as e:
                                 return Response({'details': 'Invalid response structure.', 'error': str(e)}, status=HTTP_502_BAD_GATEWAY)
+                        case 'FARAZSMS_COM':
+                            service = FarazSMSService(mobile=mobile_number)
+                            response = service.send_message(message=message_text)
+                            payload, error_response = _faraz_sms_result(response)
+                            if error_response:
+                                return error_response
+                            data = payload.get('data') or {}
+                            message_id = data.get('id', '') if isinstance(data, dict) else data
+                            return Response({'receiver': mobile_number, 'message': message_text, 'messageid': message_id}, status=HTTP_200_OK)
 
         except AssertionError as e:
             return Response({'error': str(e)}, status=HTTP_204_NO_CONTENT)

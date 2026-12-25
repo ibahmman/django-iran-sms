@@ -1,7 +1,7 @@
 """
 DJANGO_IRAN_SMS = {
     'AUTHENTICATION': 'rest_framework_simplejwt',   # rest_framework_simplejwt
-    'SMS_BACKEND': 'PARSIAN_WEBCO_IR',              # PARSIAN_WEBCO_IR , MELI_PAYAMAK_COM , KAVENEGAR_COM
+    'SMS_BACKEND': 'PARSIAN_WEBCO_IR',              # PARSIAN_WEBCO_IR , MELI_PAYAMAK_COM , KAVENEGAR_COM , FARAZSMS_COM
     'OTP_CODE': {
         'LENGTH': 8,                                # DEFAULT 8
         'EXPIRE_PER_MINUTES': 4,                    # DEFAULT 4
@@ -20,6 +20,14 @@ DJANGO_IRAN_SMS = {
     'KAVENEGAR_COM': {
         'API_KEY': '656F6635756C485658666F6A52307562456C4F5043714769597A58434D2B527974434534672B50445736553D',
         'FROM': '2000660110'
+    },
+    'FARAZSMS_COM': {
+        'API_KEY': '',
+        'FROM': '',
+        'NUMBER_FORMAT': 'english',
+        'TEMPLATES': {
+            'OTP_CODE': '',
+        }
     }
 
     ...
@@ -37,7 +45,9 @@ AUTH_SERVICE = {
 
 SMS_SERVICES = {
     'PARSIAN_WEBCO_IR': 'PARSIAN_WEBCO_IR',
-    'MELI_PAYAMAK_COM': 'MELI_PAYAMAK_COM'
+    'MELI_PAYAMAK_COM': 'MELI_PAYAMAK_COM',
+    'KAVENEGAR_COM': 'KAVENEGAR_COM',
+    'FARAZSMS_COM': 'FARAZSMS_COM',
 }
 
 def init_check():
